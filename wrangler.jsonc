@@ -1,0 +1,15 @@
+{
+  "name": "delivery-backend",
+  "workers_dev": true,
+  "preview_urls": false,
+  "main": "src/index.ts",
+  "compatibility_date": "2026-11-01",
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "delivery-db",
+      "database_id": "8e75a653-1cfe-4eec-a13e-925acc96c14a",
+    },
+  ],
+  "vars": { "ALLOWED_ORIGINS": "http://localhost:5173" },
+}

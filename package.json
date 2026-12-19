@@ -1,0 +1,25 @@
+{
+  "name": "delivery-backend",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@hono/swagger-ui": "^0.6.3",
+    "bcryptjs": "^3.0.3",
+    "hono": "^5.0.3",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^5.20261217.1",
+    "prettier": "^3.10.3",
+    "typescript": "^7.1.2",
+    "wrangler": "^4.176.0"
+  },
+  "scripts": {
+    "dev": "wrangler dev --local --port 8787",
+    "typecheck": "tsc --noEmit",
+    "setup": "node scripts/setup.mjs",
+    "db:migrate": "wrangler d1 migrations apply DB --local",
+    "db:seed": "node scripts/seed.mjs",
+    "db:reset": "npm run db:migrate && npm run db:seed"
+  }
+}
