@@ -11,5 +11,7 @@
       "database_id": "8e75a653-1cfe-4eec-a13e-925acc96c14a",
     },
   ],
-  "vars": { "ALLOWED_ORIGINS": "http://localhost:5173" },
+  "vars": {
+    "ALLOWED_ORIGINS": "http://localhost:5173,https://delivery-frontend.andrei-vlah.workers.dev"
+  },
 }

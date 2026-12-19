@@ -50,4 +50,4 @@ Amounts are nonnegative integers in minor units (MDL, EUR, USD). Phones require 
 Date ranges include both endpoints. Use YYYY-MM-DD for whole UTC days or ISO timestamps with timezone. Customer names use substring matching (ASCII case insensitive). Phone and order number match exactly.
 Lists default to page 1, limit 10 (maximum 100), newest first with ID as tie breaker.
 
-Set ALLOWED_ORIGINS in wrangler.jsonc to comma-separated frontend origins. The default is http://localhost:5173.
+Set ALLOWED_ORIGINS in wrangler.jsonc to comma-separated frontend origins. The defaults are http://localhost:5173 and https://delivery-frontend.andrei-vlah.workers.dev.
