@@ -77,7 +77,10 @@ export const spec = {
       get: {
         summary: "Check availability",
         security: [],
-        responses: responses(z.object({ status: z.literal("ok") }), []),
+        responses: responses(
+          z.object({ status: z.literal("ok"), version: z.literal("1.0.0") }),
+          [],
+        ),
       },
     },
     "/auth/login": {

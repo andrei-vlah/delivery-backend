@@ -48,7 +48,7 @@ app.use("*", (c, next) =>
 );
 app.get("/openapi.json", (c) => c.json(spec));
 app.get("/docs", swaggerUI({ url: "/openapi.json" }));
-api.get("/health", (c) => c.json({ status: "ok" }));
+api.get("/health", (c) => c.json({ status: "ok", version: "1.0.0" }));
 api.post("/auth/login", async (c) => {
   const { username, password } = login.parse(await c.req.json());
   const user = await c.env.DB.prepare(
