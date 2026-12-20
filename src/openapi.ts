@@ -11,10 +11,17 @@ const example = {
 };
 const order = create.extend({
   id: z.int(),
-  orderNumber: z.string(),
+  orderNumber: z
+    .string()
+    .describe(
+      "Exact identifier. New orders use ORD- plus the ID padded to at least six digits, e.g. ORD-000057. Existing identifiers are unchanged.",
+    ),
   description: z.string().nullable(),
   status,
   createdBy: z.int(),
+  createdByUsername: z
+    .string()
+    .describe("Current username of the order creator"),
   createdAt: z.iso.datetime(),
   updatedAt: z.iso.datetime(),
 });
@@ -104,6 +111,8 @@ export const spec = {
     "/orders": {
       post: {
         summary: "Create an order",
+        description:
+          "Returns 422 VALIDATION_ERROR if pickup and delivery addresses match after trimming, collapsing whitespace and ignoring case.",
         requestBody: body(create, example),
         responses: responses(order, [400, ...errors], 201),
       },

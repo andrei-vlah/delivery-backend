@@ -870,6 +870,102 @@
               }
             }
           ]
+        },
+        {
+          "name": "Identical addresses",
+          "request": {
+            "method": "POST",
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/orders",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "orders"
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"customerName\": \"Postman {{$guid}}\",\n  \"customerPhone\": \"+12025550157\",\n  \"pickupAddress\": \"1 Pine Road\",\n  \"deliveryAddress\": \"1 Pine Road\",\n  \"description\": \"API test\",\n  \"amount\": 1250,\n  \"currency\": \"MDL\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 422\", () => pm.response.to.have.status(422));",
+                  "pm.test(\"Identical addresses\", () => {",
+                  "  const b = pm.response.json();",
+                  "  pm.expect(b.error.code).to.equal(\"VALIDATION_ERROR\");",
+                  "  pm.expect(b.error.message).to.include(\"Delivery address\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Equivalent addresses",
+          "request": {
+            "method": "POST",
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/orders",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "orders"
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"customerName\": \"Postman {{$guid}}\",\n  \"customerPhone\": \"+12025550157\",\n  \"pickupAddress\": \"1 Pine Road\",\n  \"deliveryAddress\": \"  1  PINE\\troad  \",\n  \"description\": \"API test\",\n  \"amount\": 1250,\n  \"currency\": \"MDL\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 422\", () => pm.response.to.have.status(422));",
+                  "pm.test(\"Equivalent addresses\", () => {",
+                  "  const b = pm.response.json();",
+                  "  pm.expect(b.error.code).to.equal(\"VALIDATION_ERROR\");",
+                  "  pm.expect(b.error.message).to.include(\"Delivery address\");",
+                  "});"
+                ]
+              }
+            }
+          ]
         }
       ]
     },
@@ -927,7 +1023,10 @@
                   "  const b = pm.response.json();",
                   "  pm.expect(b.id).to.be.above(0);",
                   "  pm.expect(b.status).to.equal(\"CREATED\");",
-                  "  pm.expect(b.orderNumber).to.be.a(\"string\").and.not.empty;",
+                  "  pm.expect(b.orderNumber).to.equal(\"ORD-\" + String(b.id).padStart(6, \"0\"));",
+                  "  pm.expect(b.createdBy).to.be.a(\"number\");",
+                  "  pm.expect(b.createdByUsername).to.equal(pm.environment.get(\"username\"));",
+                  "  pm.expect(b).not.to.have.property(\"password_hash\");",
                   "  pm.expect(b.amount).to.equal(1250);",
                   "  pm.variables.set(\"orderId\", String(b.id));",
                   "  pm.variables.set(\"orderNumber\", b.orderNumber);",
@@ -1578,7 +1677,10 @@
                   "  const b = pm.response.json();",
                   "  pm.expect(b.id).to.be.above(0);",
                   "  pm.expect(b.status).to.equal(\"CREATED\");",
-                  "  pm.expect(b.orderNumber).to.be.a(\"string\").and.not.empty;",
+                  "  pm.expect(b.orderNumber).to.equal(\"ORD-\" + String(b.id).padStart(6, \"0\"));",
+                  "  pm.expect(b.createdBy).to.be.a(\"number\");",
+                  "  pm.expect(b.createdByUsername).to.equal(pm.environment.get(\"username\"));",
+                  "  pm.expect(b).not.to.have.property(\"password_hash\");",
                   "  pm.expect(b.amount).to.equal(1250);",
                   "  pm.variables.set(\"orderId\", String(b.id));",
                   "  pm.variables.set(\"orderNumber\", b.orderNumber);",
@@ -1779,7 +1881,10 @@
                   "  const b = pm.response.json();",
                   "  pm.expect(b.id).to.be.above(0);",
                   "  pm.expect(b.status).to.equal(\"CREATED\");",
-                  "  pm.expect(b.orderNumber).to.be.a(\"string\").and.not.empty;",
+                  "  pm.expect(b.orderNumber).to.equal(\"ORD-\" + String(b.id).padStart(6, \"0\"));",
+                  "  pm.expect(b.createdBy).to.be.a(\"number\");",
+                  "  pm.expect(b.createdByUsername).to.equal(pm.environment.get(\"username\"));",
+                  "  pm.expect(b).not.to.have.property(\"password_hash\");",
                   "  pm.expect(b.amount).to.equal(1250);",
                   "  pm.variables.set(\"orderId\", String(b.id));",
                   "  pm.variables.set(\"orderNumber\", b.orderNumber);",
@@ -2030,7 +2135,10 @@
                   "  const b = pm.response.json();",
                   "  pm.expect(b.id).to.be.above(0);",
                   "  pm.expect(b.status).to.equal(\"CREATED\");",
-                  "  pm.expect(b.orderNumber).to.be.a(\"string\").and.not.empty;",
+                  "  pm.expect(b.orderNumber).to.equal(\"ORD-\" + String(b.id).padStart(6, \"0\"));",
+                  "  pm.expect(b.createdBy).to.be.a(\"number\");",
+                  "  pm.expect(b.createdByUsername).to.equal(pm.environment.get(\"username\"));",
+                  "  pm.expect(b).not.to.have.property(\"password_hash\");",
                   "  pm.expect(b.amount).to.equal(1250);",
                   "  pm.variables.set(\"orderId\", String(b.id));",
                   "  pm.variables.set(\"orderNumber\", b.orderNumber);",

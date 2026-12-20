@@ -97,12 +97,22 @@ api.use("/orders/*", async (c, next) => {
 const fields = `id, order_number AS orderNumber, customer_name AS customerName,
  customer_phone AS customerPhone, pickup_address AS pickupAddress,
  delivery_address AS deliveryAddress, description, amount, currency, status,
- created_by AS createdBy, created_at AS createdAt, updated_at AS updatedAt`;
+ created_by AS createdBy, (SELECT username FROM users WHERE users.id = orders.created_by) AS createdByUsername,
+ created_at AS createdAt, updated_at AS updatedAt`;
 api.post("/orders", async (c) => {
   const o = create.parse(await c.req.json());
+  const normalize = (s: string) => s.replace(/\s+/g, " ").toLowerCase();
+  if (normalize(o.pickupAddress) === normalize(o.deliveryAddress))
+    return fail(
+      422,
+      "VALIDATION_ERROR",
+      "Delivery address must differ from pickup address.",
+    );
+  // SQLite serializes writers. Allocate both keys inside the same INSERT.
   const row = await c.env.DB.prepare(
-    `INSERT INTO orders(customer_name,customer_phone,pickup_address,delivery_address,description,amount,currency,created_by)
-VALUES(?,?,?,?,?,?,?,?) RETURNING ${fields}`,
+    `INSERT INTO orders(id,order_number,customer_name,customer_phone,pickup_address,delivery_address,description,amount,currency,created_by)
+SELECT next_id, printf('ORD-%06d', next_id), ?,?,?,?,?,?,?,?
+FROM (SELECT coalesce(max(id), 0) + 1 AS next_id FROM orders) RETURNING ${fields}`,
   )
     .bind(
       o.customerName,
