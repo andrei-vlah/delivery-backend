@@ -2,7 +2,7 @@
   "info": {
     "name": "Delivery API",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
-    "description": "Select an environment and set username and password locally. Run in order. JWT and order identifiers are run-scoped. Each run adds four permanent test orders. Use a test deployment."
+    "description": "Select an environment and set ADMIN username and password locally. Run in order. JWT and order identifiers are run-scoped. Each run adds four orders and one user and deletes one of those orders before disabling the user. Use disposable test data."
   },
   "auth": {
     "type": "bearer",
@@ -79,7 +79,10 @@
                   "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
                   "pm.test(\"OpenAPI paths\", () => {",
                   "  const b = pm.response.json();",
-                  "  pm.expect(b.paths).to.include.keys(\"/health\", \"/auth/login\", \"/orders\", \"/orders/{id}\", \"/orders/{id}/status\");",
+                  "  pm.expect(b.paths).to.include.keys(\"/health\", \"/auth/login\", \"/auth/me\", \"/users\", \"/users/{id}\", \"/users/{id}/status\", \"/users/{id}/password\", \"/orders\", \"/orders/{id}\", \"/orders/{id}/status\");",
+                  "  pm.expect(b.paths[\"/orders/{id}\"]).to.have.property(\"delete\");",
+                  "  pm.expect(b.paths[\"/orders/{id}/assign\"]).to.have.property(\"patch\");",
+                  "  pm.expect(b.paths).to.include.keys(\"/reports\",\"/reports/{id}\",\"/reports/{id}/download\");",
                   "});"
                 ]
               }
@@ -411,10 +414,85 @@
                   "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
                   "pm.test(\"Login and save JWT\", () => {",
                   "  const b = pm.response.json();",
+                  "  pm.expect(b.role).to.be.oneOf([\"ADMIN\",\"MANAGER\",\"COURIER\",\"VIEWER\"]);",
+                  "  pm.variables.set(\"role\", b.role);",
                   "  pm.expect(b.tokenType).to.equal(\"Bearer\");",
                   "  pm.expect(b.expiresIn).to.equal(3600);",
                   "  pm.expect(b.accessToken.split(\".\")).to.have.length(3);",
                   "  pm.variables.set(\"jwt\", b.accessToken);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Profile requires authentication",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/me",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "me"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 401\", () => pm.response.to.have.status(401));",
+                  "pm.test(\"Missing bearer token\", () => {",
+                  "  const b = pm.response.json();",
+                  "  pm.expect(b.error.code).to.equal(\"UNAUTHORIZED\");",
+                  "  pm.expect(b.error.message).to.be.a(\"string\").and.not.empty;",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Current account matches login",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/me",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "me"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Active profile without private fields\", () => {",
+                  "  const b = pm.response.json();",
+                  "  pm.expect(b).to.have.keys(\"id\",\"username\",\"fullName\",\"role\",\"isActive\",\"createdAt\",\"updatedAt\");",
+                  "  pm.expect(b.username).to.equal(pm.environment.get(\"username\"));",
+                  "  pm.expect(b.role).to.equal(pm.variables.get(\"role\"));",
+                  "  pm.expect(b.isActive).to.equal(true);",
                   "});"
                 ]
               }
@@ -970,6 +1048,70 @@
       ]
     },
     {
+      "name": "Prepare test courier",
+      "item": [
+        {
+          "name": "Create courier",
+          "request": {
+            "method": "POST",
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/users",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "users"
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"{{managedName}}\",\n  \"fullName\": \"Postman Courier\",\n  \"role\": \"COURIER\",\n  \"password\": \"{{$guid}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.variables.set(\"managedId\", \"0\");",
+                  "pm.variables.set(\"managedName\", pm.variables.replaceIn(\"qa-{{$guid}}\"));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 201\", () => pm.response.to.have.status(201));",
+                  "pm.test(\"Create courier\", () => {",
+                  "  const b = pm.response.json();",
+                  "  pm.expect(b).to.have.keys(\"id\",\"username\",\"fullName\",\"role\",\"isActive\",\"createdAt\",\"updatedAt\");",
+                  "  pm.expect(b.role).to.equal(\"COURIER\");",
+                  "  pm.variables.set(\"managedId\", String(b.id));",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
       "name": "Create and find an order",
       "item": [
         {
@@ -1382,6 +1524,98 @@
                   "  pm.expect(b.error.code).to.equal(\"INVALID_STATUS_TRANSITION\");",
                   "  pm.expect(b.error.message).to.be.a(\"string\").and.not.empty;",
                   "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Reject unassigned delivery",
+          "request": {
+            "method": "PATCH",
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/orders/{{orderId}}/status",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "orders",
+                "{{orderId}}",
+                "status"
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"status\":\"IN_DELIVERY\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 409\", () => pm.response.to.have.status(409));",
+                  "pm.test(\"Reject unassigned delivery\", () => pm.expect(pm.response.json().error.code).to.equal(\"INVALID_STATUS_TRANSITION\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Assign test courier",
+          "request": {
+            "method": "PATCH",
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/orders/{{orderId}}/assign",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "orders",
+                "{{orderId}}",
+                "assign"
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"courierId\": {{managedId}}}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Assign test courier\", () => pm.expect(pm.response.json().courierId).to.equal(Number(pm.variables.get(\"managedId\"))));"
                 ]
               }
             }
@@ -2200,6 +2434,52 @@
           ]
         },
         {
+          "name": "Assign test courier",
+          "request": {
+            "method": "PATCH",
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/orders/{{orderId}}/assign",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "orders",
+                "{{orderId}}",
+                "assign"
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"courierId\": {{managedId}}}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Assign test courier\", () => pm.expect(pm.response.json().courierId).to.equal(Number(pm.variables.get(\"managedId\"))));"
+                ]
+              }
+            }
+          ]
+        },
+        {
           "name": "Move to IN_DELIVERY",
           "request": {
             "method": "PATCH",
@@ -2382,6 +2662,66 @@
               }
             }
           ]
+        },
+        {
+          "name": "Delete cancelled test order",
+          "request": {
+            "method": "DELETE",
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/orders/{{orderId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "orders",
+                "{{orderId}}"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 204\", () => pm.response.to.have.status(204));",
+                  "pm.test(\"Delete cancelled test order\", () => pm.expect(pm.response.text()).to.equal(\"\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Reject repeated deletion",
+          "request": {
+            "method": "DELETE",
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/orders/{{orderId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "orders",
+                "{{orderId}}"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 404\", () => pm.response.to.have.status(404));",
+                  "pm.test(\"Reject repeated deletion\", () => pm.expect(pm.response.json().error.code).to.equal(\"ORDER_NOT_FOUND\"));"
+                ]
+              }
+            }
+          ]
         }
       ]
     },
@@ -2549,6 +2889,478 @@
                   "  pm.expect(p.totalPages).to.equal(Math.ceil(p.total / 2));",
                   "  pm.expect(b.data).to.have.length(2);",
                   "  pm.expect(b.data[0].id).to.be.above(b.data[1].id);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "User management",
+      "item": [
+        {
+          "name": "Find active courier",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/users?username={{managedName}}&role=COURIER&isActive=true&sortBy=id&sortOrder=asc&page=1&limit=1",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "users"
+              ],
+              "query": [
+                {
+                  "key": "username",
+                  "value": "{{managedName}}"
+                },
+                {
+                  "key": "role",
+                  "value": "COURIER"
+                },
+                {
+                  "key": "isActive",
+                  "value": "true"
+                },
+                {
+                  "key": "sortBy",
+                  "value": "id"
+                },
+                {
+                  "key": "sortOrder",
+                  "value": "asc"
+                },
+                {
+                  "key": "page",
+                  "value": "1"
+                },
+                {
+                  "key": "limit",
+                  "value": "1"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Find active courier\", () => {",
+                  "  const b = pm.response.json();",
+                  "  pm.expect(b.pagination.total).to.equal(1);",
+                  "  pm.expect(b.data[0].id).to.equal(Number(pm.variables.get(\"managedId\")));",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Read account",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/users/{{managedId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "users",
+                "{{managedId}}"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Read account\", () => {",
+                  "  const b = pm.response.json();",
+                  "  pm.expect(b).to.have.keys(\"id\",\"username\",\"fullName\",\"role\",\"isActive\",\"createdAt\",\"updatedAt\");",
+                  "  pm.expect(b.username).to.equal(pm.variables.get(\"managedName\"));",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Reject status in profile",
+          "request": {
+            "method": "PATCH",
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/users/{{managedId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "users",
+                "{{managedId}}"
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"isActive\": false\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 422\", () => pm.response.to.have.status(422));",
+                  "pm.test(\"Reject status in profile\", () => {",
+                  "  const b = pm.response.json();",
+                  "  pm.expect(b.error.code).to.equal(\"VALIDATION_ERROR\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Rename and change role",
+          "request": {
+            "method": "PATCH",
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/users/{{managedId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "users",
+                "{{managedId}}"
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"{{managedName}}-edited\",\n  \"role\": \"VIEWER\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Rename and change role\", () => {",
+                  "  const b = pm.response.json();",
+                  "  pm.expect(b).to.have.keys(\"id\",\"username\",\"fullName\",\"role\",\"isActive\",\"createdAt\",\"updatedAt\");",
+                  "  pm.expect(b.role).to.equal(\"VIEWER\");",
+                  "  pm.expect(b.username).to.equal(pm.variables.get(\"managedName\")+\"-edited\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Reset password",
+          "request": {
+            "method": "PATCH",
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/users/{{managedId}}/password",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "users",
+                "{{managedId}}",
+                "password"
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"password\": \"{{$guid}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Reset password\", () => {",
+                  "  const b = pm.response.json();",
+                  "  pm.expect(b).to.have.keys(\"id\",\"username\",\"fullName\",\"role\",\"isActive\",\"createdAt\",\"updatedAt\");",
+                  "  pm.expect(b.id).to.equal(Number(pm.variables.get(\"managedId\")));",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Deactivate test account",
+          "request": {
+            "method": "PATCH",
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/users/{{managedId}}/status",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "users",
+                "{{managedId}}",
+                "status"
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"isActive\": false\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Deactivate test account\", () => {",
+                  "  const b = pm.response.json();",
+                  "  pm.expect(b).to.have.keys(\"id\",\"username\",\"fullName\",\"role\",\"isActive\",\"createdAt\",\"updatedAt\");",
+                  "  pm.expect(b.isActive).to.equal(false);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Scheduled CSV reports",
+      "item": [
+        {
+          "name": "Reject reversed dates",
+          "request": {
+            "method": "POST",
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/reports",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "reports"
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"dateFrom\": \"2026-02-01\",\n  \"dateTo\": \"2026-01-01\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Reject reversed dates\", () => {",
+                  "  pm.response.to.have.status(422);",
+                  "  pm.expect(pm.response.json().error.code).to.equal(\"VALIDATION_ERROR\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Queue CSV report",
+          "request": {
+            "method": "POST",
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/reports",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "reports"
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"DELIVERED\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Queue CSV report\", () => {",
+                  "  pm.response.to.have.status(202);",
+                  "  const job = pm.response.json();",
+                  "  pm.expect(job.status).to.equal(\"PENDING\");",
+                  "  pm.expect(job.id).to.be.above(0);",
+                  "  pm.variables.set(\"reportId\",String(job.id));",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Read report status",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/reports/{{reportId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "reports",
+                "{{reportId}}"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Read report status\", () => {",
+                  "  pm.response.to.have.status(200);",
+                  "  const job = pm.response.json();",
+                  "  pm.expect(job.id).to.equal(Number(pm.variables.get(\"reportId\")));",
+                  "  pm.expect(job.status).to.be.oneOf([\"PENDING\",\"PROCESSING\",\"COMPLETED\"]);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Download CSV or verify pending response",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/reports/{{reportId}}/download",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "reports",
+                "{{reportId}}",
+                "download"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Download CSV or verify pending response\", () => {",
+                  "  if (pm.response.code === 409) {",
+                  "    pm.expect(pm.response.json().error.code).to.equal(\"REPORT_NOT_READY\");",
+                  "  } else {",
+                  "    pm.response.to.have.status(200);",
+                  "    pm.expect(pm.response.headers.get(\"Content-Type\")).to.include(\"text/csv\");",
+                  "    pm.expect(pm.response.text()).to.match(/^id,order_number,status,/);",
+                  "  }",
                   "});"
                 ]
               }
